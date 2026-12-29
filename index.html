@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5G Call Flows Game — 3GPP TS 23.502 Interactive Simulator</title>
+  <script src="https://tailwindcss.com"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-cyan-500 selection:text-slate-950">
+
+  <div class="max-w-7xl mx-auto px-4 py-6">
+    <!-- Top Navigation & Controls -->
+    <header class="border-b border-slate-800 pb-6 mb-6">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="px-2.5 py-0.5 text-xs font-mono uppercase tracking-widest rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
+              3GPP TS 23.502
+            </span>
+            <span id="mastery-badge" class="px-2.5 py-0.5 text-xs font-mono rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Completed: 0 / 10 Flows
+            </span>
+          </div>
+          <h1 class="text-2xl md:text-3xl font-bold text-white mt-1.5">5G SA Call Flows Arcade</h1>
+          <p class="text-slate-400 text-sm mt-0.5">Master 5G Core & RAN signaling across Registration, Session Management, Paging, and Handovers.</p>
+        </div>
+
+        <!-- Controls Bar -->
+        <div class="flex flex-wrap items-end gap-3">
+          <!-- Category Filter -->
+          <div class="flex flex-col">
+            <label for="category-filter" class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Domain</label>
+            <select id="category-filter" onchange="filterFlowsByCategory(this.value)" class="bg-slate-900 border border-slate-700 text-slate-100 text-sm rounded-xl px-3 py-2.5 focus:outline-none focus:border-cyan-500">
+              <option value="all">All Domains (10 Flows)</option>
+              <option value="registration">Registration & Access (4)</option>
+              <option value="session">PDU Session & QoS (3)</option>
+              <option value="mobility">Handover & Mobility (3)</option>
+            </select>
+          </div>
+
+          <!-- Procedure Selector -->
+          <div class="flex flex-col min-w-[260px]">
+            <label for="flow-selector" class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">3GPP Call Flow Scenario</label>
+            <select id="flow-selector" onchange="changeFlow(this.value)" class="bg-slate-900 border border-slate-700 text-slate-100 text-sm rounded-xl px-3 py-2.5 focus:outline-none focus:border-cyan-500"></select>
+          </div>
+
+          <!-- Mode Toggle: Quiz vs Study -->
+          <div class="flex flex-col">
+            <label class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Mode</label>
+            <div class="inline-flex rounded-xl bg-slate-900 border border-slate-700 p-1">
+              <button id="mode-quiz-btn" onclick="setMode('quiz')" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-cyan-500 text-slate-950 transition">
+                Quiz Game
+              </button>
+              <button id="mode-study-btn" onclick="setMode('study')" class="px-3 py-1.5 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition">
+                Study Flow
+              </button>
+            </div>
+          </div>
+
+          <!-- Score & Step Counter -->
+          <div class="flex items-center gap-4 bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl">
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase">Step</div>
+              <div id="step-counter" class="text-base font-bold text-cyan-400">1 / 12</div>
+            </div>
+            <div class="h-7 w-px bg-slate-800"></div>
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase">Score</div>
+              <div id="score-counter" class="text-base font-bold text-emerald-400">0</div>
+            </div>
+            <button onclick="resetCurrentFlow()" class="ml-1 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg transition">
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- Left: Sequence Diagram Ladder -->
+      <div class="lg:col-span-7 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4 flex items-center justify-between">
+          <span id="spec-reference" class="text-cyan-400 font-mono">3GPP TS 23.502 § 4.2.2.2.2</span>
+          <span id="ladder-mode-label">Interactive Sequence Ladder</span>
+        </div>
+
+        <!-- Dynamic Nodes Header -->
+        <div id="nodes-header" class="grid grid-cols-6 gap-1.5 text-center text-xs font-bold pb-3 border-b border-slate-800"></div>
+
+        <!-- Ladder Steps Container -->
+        <div id="ladder-container" class="flex-1 space-y-2.5 py-4 max-h-[540px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- Right: Interactive Question Card OR Study Inspector -->
+      <div class="lg:col-span-5 flex flex-col justify-between">
+        <div id="quiz-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+          <!-- Dynamically populated by script.js -->
+        </div>
+
+        <!-- Architecture Note Footer -->
+        <div class="mt-4 bg-slate-900/50 border border-slate-800/80 rounded-xl p-4 text-xs text-slate-400 leading-relaxed" id="flow-tip">
+          Loading architecture notes...
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
+
