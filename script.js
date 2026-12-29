@@ -778,275 +778,379 @@ options: ["Handover Notify", "Path Switch Request", "Initial UE Message", "Regis
 };
 let currentCategory = "all";
 let currentFlowKey = "initial_registration";
-let currentMode = "quiz"; // "quiz" or "study"
+let currentMode = "quiz";
 let currentIndex = 0;
 let score = 0;
 let answeredCurrent = false;
 function getCompletedFlows() {
-try {
-return JSON.parse(localStorage.getItem("5gCallFlowsCompleted") || "[]");
-} catch {
-return [];
+  try {
+    const raw = localStorage.getItem("5gCallFlowsCompleted");
+    if (!raw) return new Array();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : new Array();
+  } catch (e) {
+    return new Array();
+  }
 }
-}
+
 function markFlowCompleted(flowKey) {
-const completed = getCompletedFlows();
-if (!completed.includes(flowKey)) {
-completed.push(flowKey);
-localStorage.setItem("5gCallFlowsCompleted", JSON.stringify(completed));
+  const completed = getCompletedFlows();
+  if (!completed.includes(flowKey)) {
+    completed.push(flowKey);
+    localStorage.setItem("5gCallFlowsCompleted", JSON.stringify(completed));
+  }
+  updateMasteryBadge();
 }
-updateMasteryBadge();
-}
+
 function updateMasteryBadge() {
-const total = Object.keys(callFlows).length;
-const done = getCompletedFlows().length;
-document.getElementById("mastery-badge").textContent = Mastered: ${done} / ${total} Flows;
+  const total = Object.keys(callFlows).length;
+  const done = getCompletedFlows().length;
+  document.getElementById("mastery-badge").textContent = "Mastered: " + done + " / " + total + " Flows";
 }
+
 function populateFlowSelector() {
-const selector = document.getElementById("flow-selector");
-const completed = getCompletedFlows();
-selector.innerHTML = "";
-const filteredEntries = Object.entries(callFlows).filter(
-([, flow]) => currentCategory === "all" || flow.category === currentCategory
-);
-filteredEntries.forEach(([key, flow]) => {
-const opt = document.createElement("option");
-opt.value = key;
-const check = completed.includes(key) ? "✓ " : "";
-opt.textContent = ${check}${flow.title} (${flow.spec.replace("3GPP TS 23.502 ", "")});
-selector.appendChild(opt);
-});
-if (!filteredEntries.some(([k]) => k === currentFlowKey) && filteredEntries.length > 0) {
-currentFlowKey = filteredEntries[0][0];
+  const selector = document.getElementById("flow-selector");
+  const completed = getCompletedFlows();
+  selector.innerHTML = "";
+
+  const filteredEntries = Object.entries(callFlows).filter(
+    ([, flow]) => currentCategory === "all" || flow.category === currentCategory
+  );
+
+  filteredEntries.forEach(([key, flow]) => {
+    const opt = document.createElement("option");
+    opt.value = key;
+    const check = completed.includes(key) ? "✓ " : "";
+    opt.textContent = check + flow.title + " (" + flow.spec.replace("3GPP TS 23.502 ", "") + ")";
+    selector.appendChild(opt);
+  });
+
+  if (!filteredEntries.some(([k]) => k === currentFlowKey) && filteredEntries.length > 0) {
+    currentFlowKey = filteredEntries.at(0).at(0);
+  }
+  selector.value = currentFlowKey;
 }
-selector.value = currentFlowKey;
-}
+
 function filterFlowsByCategory(category) {
-currentCategory = category;
-populateFlowSelector();
-changeFlow(currentFlowKey);
+  currentCategory = category;
+  populateFlowSelector();
+  changeFlow(currentFlowKey);
 }
+
 function setMode(mode) {
-currentMode = mode;
-const quizBtn = document.getElementById("mode-quiz-btn");
-const studyBtn = document.getElementById("mode-study-btn");
-if (mode === "quiz") {
-quizBtn.className = "px-3 py-1.5 text-xs font-bold rounded-lg bg-cyan-500 text-slate-950 transition";
-studyBtn.className = "px-3 py-1.5 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition";
-document.getElementById("ladder-mode-label").textContent = "Interactive Sequence Ladder";
-} else {
-studyBtn.className = "px-3 py-1.5 text-xs font-bold rounded-lg bg-cyan-500 text-slate-950 transition";
-quizBtn.className = "px-3 py-1.5 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition";
-document.getElementById("ladder-mode-label").textContent = "Study Mode (Click any step to inspect IEs)";
+  currentMode = mode;
+  const quizBtn = document.getElementById("mode-quiz-btn");
+  const studyBtn = document.getElementById("mode-study-btn");
+
+  if (mode === "quiz") {
+    quizBtn.className = "px-3 py-1.5 text-xs font-bold rounded-lg bg-cyan-500 text-slate-950 transition";
+    studyBtn.className = "px-3 py-1.5 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition";
+    document.getElementById("ladder-mode-label").textContent = "Interactive Sequence Ladder";
+  } else {
+    studyBtn.className = "px-3 py-1.5 text-xs font-bold rounded-lg bg-cyan-500 text-slate-950 transition";
+    quizBtn.className = "px-3 py-1.5 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition";
+    document.getElementById("ladder-mode-label").textContent = "Study Mode (Click any step to inspect IEs)";
+  }
+
+  changeFlow(currentFlowKey);
 }
-changeFlow(currentFlowKey);
-}
+
 function changeFlow(flowKey) {
-currentFlowKey = flowKey;
-currentIndex = 0;
-score = 0;
-document.getElementById("ladder-container").innerHTML = "";
-renderNodeHeaders();
-if (currentMode === "study") {
-renderStudyMode();
-} else {
-renderQuizStep();
+  currentFlowKey = flowKey;
+  currentIndex = 0;
+  score = 0;
+  document.getElementById("ladder-container").innerHTML = "";
+  renderNodeHeaders();
+
+  if (currentMode === "study") {
+    renderStudyMode();
+  } else {
+    renderQuizStep();
+  }
 }
-}
+
 function renderNodeHeaders() {
-const flow = callFlows[currentFlowKey];
-const headerContainer = document.getElementById("nodes-header");
-document.getElementById("spec-reference").textContent = flow.spec;
-document.getElementById("flow-tip").innerHTML = <strong class="text-slate-200">3GPP Architecture Note:</strong> ${flow.tip};
-headerContainer.innerHTML = flow.nodes
-.map(name => <div class="${NODE_STYLES[name] || 'bg-slate-800 text-slate-200 border-slate-700'} border py-1.5 rounded truncate px-1">${name}</div>)
-.join("");
+  const flow = callFlows[currentFlowKey];
+  const headerContainer = document.getElementById("nodes-header");
+  document.getElementById("spec-reference").textContent = flow.spec;
+  document.getElementById("flow-tip").innerHTML = '<strong class="text-slate-200">3GPP Architecture Note:</strong> ' + flow.tip;
+
+  headerContainer.innerHTML = flow.nodes
+    .map(name => '<div class="' + (NODE_STYLES[name] || 'bg-slate-800 text-slate-200 border-slate-700') + ' border py-1.5 rounded truncate px-1">' + name + '</div>')
+    .join("");
 }
+
 function renderStudyMode() {
-const flow = callFlows[currentFlowKey];
-document.getElementById("step-counter").textContent = ${flow.steps.length} Steps;
-document.getElementById("score-counter").textContent = "STUDY";
-const container = document.getElementById("ladder-container");
-container.innerHTML = "";
-flow.steps.forEach((stepData, idx) => {
-const row = createLadderElement(stepData, true);
-row.onclick = () => inspectStudyStep(idx);
-container.appendChild(row);
-});
-inspectStudyStep(0);
+  const flow = callFlows[currentFlowKey];
+  document.getElementById("step-counter").textContent = flow.steps.length + " Steps";
+  document.getElementById("score-counter").textContent = "STUDY";
+
+  const container = document.getElementById("ladder-container");
+  container.innerHTML = "";
+
+  flow.steps.forEach((stepData, idx) => {
+    const row = createLadderElement(stepData, true);
+    row.onclick = () => inspectStudyStep(idx);
+    container.appendChild(row);
+  });
+
+  inspectStudyStep(0);
 }
+
 function inspectStudyStep(idx) {
-const flow = callFlows[currentFlowKey];
-const stepData = flow.steps[idx];
-document.querySelectorAll("#ladder-container > div").forEach((el, i) => {
-el.classList.toggle("border-cyan-500", i === idx);
-el.classList.toggle("bg-slate-900", i === idx);
-});
-const quizCard = document.getElementById("quiz-card");
-quizCard.innerHTML = `
+  const flow = callFlows[currentFlowKey];
+  const stepData = flow.steps[idx];
 
-${stepData.phase}
+  document.querySelectorAll("#ladder-container > div").forEach((el, i) => {
+    el.classList.toggle("border-cyan-500", i === idx);
+    el.classList.toggle("bg-slate-900", i === idx);
+  });
 
-Step ${stepData.step}: ${stepData.message}
-${stepData.from} → ${stepData.to} • Interface/Protocol: ${stepData.protocol}
-Procedure Context
-${stepData.context}
-Key 3GPP Information Elements (IEs)
-${stepData.ies}
-3GPP Behavior
-${stepData.explanation}
-<button onclick="inspectStudyStep(${Math.max(0, idx - 1)})" ${idx === 0 ? "disabled" : ""} class="flex-1 py-2 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold rounded-lg transition">
-← Prev Step
-
-
-Test in Quiz Mode
-
-<button onclick="inspectStudyStep(${Math.min(flow.steps.length - 1, idx + 1)})" ${idx === flow.steps.length - 1 ? "disabled" : ""} class="flex-1 py-2 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold rounded-lg transition">
-Next Step →
-
-
-`;
+  const quizCard = document.getElementById("quiz-card");
+  quizCard.innerHTML =
+    '<div class="inline-block px-2.5 py-1 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-mono mb-3">' + stepData.phase + '</div>' +
+    '<h2 class="text-lg font-bold text-white mb-1">Step ' + stepData.step + ': ' + stepData.message + '</h2>' +
+    '<div class="text-xs font-mono text-slate-400 mb-4">' + stepData.from + ' → ' + stepData.to + ' • Interface/Protocol: <span class="text-cyan-300">' + stepData.protocol + '</span></div>' +
+    '<div class="space-y-3 text-sm">' +
+      '<div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5">' +
+        '<div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Procedure Context</div>' +
+        '<p class="text-slate-200 leading-relaxed">' + stepData.context + '</p>' +
+      '</div>' +
+      '<div class="bg-slate-950/70 border border-indigo-900/50 rounded-xl p-3.5">' +
+        '<div class="text-[11px] uppercase tracking-wider text-indigo-400 font-semibold mb-1">Key 3GPP Information Elements (IEs)</div>' +
+        '<p class="text-indigo-200 font-mono text-xs leading-relaxed">' + stepData.ies + '</p>' +
+      '</div>' +
+      '<div class="bg-slate-950/70 border border-emerald-900/50 rounded-xl p-3.5">' +
+        '<div class="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold mb-1">3GPP Behavior</div>' +
+        '<p class="text-slate-300 leading-relaxed">' + stepData.explanation + '</p>' +
+      '</div>' +
+    '</div>' +
+    '<div class="flex items-center gap-2 mt-5">' +
+      '<button onclick="inspectStudyStep(' + Math.max(0, idx - 1) + ')" ' + (idx === 0 ? "disabled" : "") + ' class="flex-1 py-2 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold rounded-lg transition">← Prev Step</button>' +
+      '<button onclick="setMode(\'quiz\')" class="flex-1 py-2 px-3 bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold rounded-lg transition">Test in Quiz Mode</button>' +
+      '<button onclick="inspectStudyStep(' + Math.min(flow.steps.length - 1, idx + 1) + ')" ' + (idx === flow.steps.length - 1 ? "disabled" : "") + ' class="flex-1 py-2 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold rounded-lg transition">Next Step →</button>' +
+    '</div>';
 }
+
 function renderQuizStep() {
-answeredCurrent = false;
-const flow = callFlows[currentFlowKey];
-const stepData = flow.steps[currentIndex];
-document.getElementById("step-counter").textContent = ${stepData.step} / ${flow.steps.length};
-document.getElementById("score-counter").textContent = score;
-const quizCard = document.getElementById("quiz-card");
-quizCard.innerHTML = `
+  answeredCurrent = false;
+  const flow = callFlows[currentFlowKey];
+  const stepData = flow.steps[currentIndex];
 
-${stepData.phase}
+  document.getElementById("step-counter").textContent = stepData.step + " / " + flow.steps.length;
+  document.getElementById("score-counter").textContent = score;
 
+  const quizCard = document.getElementById("quiz-card");
+  quizCard.innerHTML =
+    '<div class="inline-block px-2.5 py-1 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-mono mb-3">' + stepData.phase + '</div>' +
+    '<h2 class="text-lg font-semibold text-white mb-2">Step ' + stepData.step + ': ' + stepData.from + ' → ' + stepData.to + ' (' + stepData.protocol + ')</h2>' +
+    '<p class="text-sm text-slate-300 leading-relaxed mb-6">' + stepData.context + '</p>' +
+    '<div id="options-container" class="space-y-3"></div>' +
+    '<div id="feedback-box" class="hidden mt-5 p-4 rounded-xl text-sm border">' +
+      '<div id="feedback-title" class="font-bold mb-1"></div>' +
+      '<div id="feedback-ies" class="text-xs font-mono text-indigo-300 bg-slate-950/60 px-2.5 py-1.5 rounded border border-indigo-900/40 my-2"></div>' +
+      '<p id="feedback-text" class="text-slate-300 leading-relaxed"></p>' +
+      '<button id="next-btn" onclick="nextStep()" class="mt-4 w-full py-2.5 px-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg transition">Continue to Next Step →</button>' +
+    '</div>';
 
-Step ${stepData.step}: ${stepData.from} → ${stepData.to} (${stepData.protocol})
-${stepData.context}
-Continue to Next Step →
+  const optionsContainer = document.getElementById("options-container");
+  const shuffled = [...stepData.options].sort(() => Math.random() - 0.5);
 
-
-`;
-const optionsContainer = document.getElementById("options-
-container");
-const shuffled = [...stepData.options].sort(() => Math.random() - 0.5);
-shuffled.forEach((opt) => {
-const btn = document.createElement("button");
-btn.className = "w-full text-left p-3.5 rounded-xl border border-slate-700 bg-slate-800/70 hover:bg-slate-800 hover:border-cyan-500/60 text-sm font-medium text-slate-100 transition flex items-center justify-between";
-btn.innerHTML = <span>${opt}</span><span class="text-xs text-slate-500 font-mono">Guess</span>;
-btn.onclick = () => handleGuess(opt, btn);
-optionsContainer.appendChild(btn);
-});
+  shuffled.forEach((opt) => {
+    const btn = document.createElement("button");
+    btn.className = "w-full text-left p-3.5 rounded-xl border border-slate-700 bg-slate-800/70 hover:bg-slate-800 hover:border-cyan-500/60 text-sm font-medium text-slate-100 transition flex items-center justify-between";
+    btn.innerHTML = '<span>' + opt + '</span><span class="text-xs text-slate-500 font-mono">Guess</span>';
+    btn.onclick = () => handleGuess(opt, btn);
+    optionsContainer.appendChild(btn);
+  });
 }
+
 function handleGuess(selectedOption, clickedBtn) {
-if (answeredCurrent) return;
-answeredCurrent = true;
-const flow = callFlows[currentFlowKey];
-const stepData = flow.steps[currentIndex];
-const isCorrect = selectedOption === stepData.message;
-const buttons = document.querySelectorAll("#options-container button");
-buttons.forEach((btn) => {
-btn.disabled = true;
-const label = btn.querySelector("span").textContent;
-if (label === stepData.message) {
-btn.className = "w-full text-left p-3.5 rounded-xl border border-emerald-500 bg-emerald-950/60 text-sm font-bold text-emerald-200 flex items-center justify-between";
-btn.querySelector("span:last-child").textContent = "✓ Correct";
-btn.querySelector("span:last-child").className = "text-xs text-emerald-400 font-bold";
-} else if (btn === clickedBtn && !isCorrect) {
-btn.className = "w-full text-left p-3.5 rounded-xl border border-rose-500 bg-rose-950/60 text-sm font-medium text-rose-200 flex items-center justify-between";
-btn.querySelector("span:last-child").textContent = "✗ Incorrect";
-btn.querySelector("span:last-child").className = "text-xs text-rose-400 font-bold";
-} else {
-btn.classList.add("opacity-50");
+  if (answeredCurrent) return;
+  answeredCurrent = true;
+
+  const flow = callFlows[currentFlowKey];
+  const stepData = flow.steps[currentIndex];
+  const isCorrect = selectedOption === stepData.message;
+  const buttons = document.querySelectorAll("#options-container button");
+
+  buttons.forEach((btn) => {
+    btn.disabled = true;
+    const label = btn.querySelector("span").textContent;
+    if (label === stepData.message) {
+      btn.className = "w-full text-left p-3.5 rounded-xl border border-emerald-500 bg-emerald-950/60 text-sm font-bold text-emerald-200 flex items-center justify-between";
+      btn.querySelector("span:last-child").textContent = "✓ Correct";
+      btn.querySelector("span:last-child").className = "text-xs text-emerald-400 font-bold";
+    } else if (btn === clickedBtn && !isCorrect) {
+      btn.className = "w-full text-left p-3.5 rounded-xl border border-rose-500 bg-rose-950/60 text-sm font-medium text-rose-200 flex items-center justify-between";
+      btn.querySelector("span:last-child").textContent = "✗ Incorrect";
+      btn.querySelector("span:last-child").className = "text-xs text-rose-400 font-bold";
+    } else {
+      btn.classList.add("opacity-50");
+    }
+  });
+  const feedbackBox = document.getElementById("feedback-box");
+  const feedbackTitle = document.getElementById("feedback-title");
+  const feedbackIes = document.getElementById("feedback-ies");
+  const feedbackText = document.getElementById("feedback-text");
+
+  feedbackBox.classList.remove("hidden");
+
+  if (isCorrect) {
+    score += 10;
+    document.getElementById("score-counter").textContent = score;
+    feedbackBox.classList.add("border-emerald-500/40", "bg-emerald-950/30");
+    feedbackTitle.textContent = "Spot on!";
+    feedbackTitle.className = "font-bold mb-1 text-emerald-400";
+  } else {
+    feedbackBox.classList.add("border-rose-500/40", "bg-rose-950/30");
+    feedbackTitle.textContent = "Expected: " + stepData.message;
+    feedbackTitle.className = "font-bold mb-1 text-rose-400";
+  }
+
+  feedbackIes.textContent = "Key IEs: " + stepData.ies;
+  feedbackText.textContent = stepData.explanation;
+
+  const ladder = document.getElementById("ladder-container");
+  ladder.appendChild(createLadderElement(stepData, false));
+  ladder.scrollTop = ladder.scrollHeight;
+
+  const nextBtn = document.getElementById("next-btn");
+  nextBtn.textContent = currentIndex === flow.steps.length - 1 ? "Finish & View Summary" : "Continue to Next Step →";
 }
-});
-const feedbackBox = document.getElementById("feedback-box");
-const feedbackTitle = document.getElementById("feedback-title");
-const feedbackIes = document.getElementById("feedback-ies");
-const feedbackText = document.getElementById("feedback-text");
-feedbackBox.classList.remove("hidden");
-if (isCorrect) {
-score += 10;
-document.getElementById("score-counter").textContent = score;
-feedbackBox.classList.add("border-emerald-500/40", "bg-emerald-950/30");
-feedbackTitle.textContent = "Spot on!";
-feedbackTitle.className = "font-bold mb-1 text-emerald-400";
-} else {
-feedbackBox.classList.add("border-rose-500/40", "bg-rose-950/30");
-feedbackTitle.textContent = Expected: ${stepData.message};
-feedbackTitle.className = "font-bold mb-1 text-rose-400";
-}
-feedbackIes.textContent = Key IEs: ${stepData.ies};
-feedbackText.textContent = stepData.explanation;
-const ladder = document.getElementById("ladder-container");
-ladder.appendChild(createLadderElement(stepData, false));
-ladder.scrollTop = ladder.scrollHeight;
-const nextBtn = document.getElementById("next-btn");
-nextBtn.textContent = currentIndex === flow.steps.length - 1 ? "Finish & View Summary" : "Continue to Next Step →";
-}
+
 function createLadderElement(stepData, clickable) {
-const flow = callFlows[currentFlowKey];
-const fromIdx = flow.nodes.indexOf(stepData.from);
-const toIdx = flow.nodes.indexOf(stepData.to);
-const leftIdx = Math.min(fromIdx, toIdx);
-const rightIdx = Math.max(fromIdx, toIdx);
-const isRightward = toIdx > fromIdx;
-const colWidth = 100 / flow.nodes.length;
-const startPercent = leftIdx * colWidth + colWidth / 2;
-const widthPercent = (rightIdx - leftIdx) * colWidth;
-const row = document.createElement("div");
-row.className = animate-fade-in bg-slate-950/70 border border-slate-800/80 rounded-lg p-2.5 ${clickable ? "cursor-pointer hover:border-cyan-500/60 transition" : ""};
-row.innerHTML = <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1 gap-2"> <span class="font-mono text-cyan-400 font-bold shrink-0">#${stepData.step} [${stepData.protocol}]</span> <span class="font-semibold text-slate-200 truncate">${stepData.message}</span> </div> <div class="relative h-4 flex items-center"> <div style="left: ${startPercent}%; width: ${widthPercent}%;" class="absolute h-0.5 bg-cyan-400 flex items-center"> <span class="absolute ${isRightward ? "right-0" : "left-0"} text-cyan-400 text-xs font-bold leading-none"> ${isRightward ? "▶" : "◀"} </span> </div> </div>;
-return row;
+  const flow = callFlows[currentFlowKey];
+  const fromIdx = flow.nodes.indexOf(stepData.from);
+  const toIdx = flow.nodes.indexOf(stepData.to);
+  const leftIdx = Math.min(fromIdx, toIdx);
+  const rightIdx = Math.max(fromIdx, toIdx);
+  const isRightward = toIdx > fromIdx;
+
+  const colWidth = 100 / flow.nodes.length;
+  const startPercent = leftIdx * colWidth + colWidth / 2;
+  const widthPercent = (rightIdx - leftIdx) * colWidth;
+
+  const row = document.createElement("div");
+  row.className = "animate-fade-in bg-slate-950/70 border border-slate-800/80 rounded-lg p-2.5" + (clickable ? " cursor-pointer hover:border-cyan-500/60 transition" : "");
+
+  const header = document.createElement("div");
+  header.className = "flex items-center justify-between text-[11px] text-slate-400 mb-1 gap-2";
+
+  const protoSpan = document.createElement("span");
+  protoSpan.className = "font-mono text-cyan-400 font-bold shrink-0";
+  protoSpan.textContent = "#" + stepData.step + " [" + stepData.protocol + "]";
+
+  const msgSpan = document.createElement("span");
+  msgSpan.className = "font-semibold text-slate-200 truncate";
+  msgSpan.textContent = stepData.message;
+
+  header.append(protoSpan, msgSpan);
+
+  const track = document.createElement("div");
+  track.className = "relative h-4 flex items-center";
+
+  const line = document.createElement("div");
+  line.style.left = startPercent + "%";
+  line.style.width = widthPercent + "%";
+  line.className = "absolute h-0.5 bg-cyan-400 flex items-center";
+
+  const arrow = document.createElement("span");
+  arrow.className = "absolute " + (isRightward ? "right-0" : "left-0") + " text-cyan-400 text-xs font-bold leading-none";
+  arrow.textContent = isRightward ? "▶" : "◀";
+
+  line.appendChild(arrow);
+  track.appendChild(line);
+  row.append(header, track);
+
+  return row;
 }
+
 function nextStep() {
-const flow = callFlows[currentFlowKey];
-if (currentIndex < flow.steps.length - 1) {
-currentIndex++;
-renderQuizStep();
-} else {
-showCompletionScreen();
+  const flow = callFlows[currentFlowKey];
+  if (currentIndex < flow.steps.length - 1) {
+    currentIndex++;
+    renderQuizStep();
+  } else {
+    showCompletionScreen();
+  }
 }
-}
+
 function showCompletionScreen() {
-markFlowCompleted(currentFlowKey);
-populateFlowSelector();
-const flow = callFlows[currentFlowKey];
-const quizCard = document.getElementById("quiz-card");
-const maxScore = flow.steps.length * 10;
-const flowKeys = Object.keys(callFlows);
-const nextFlowKey = flowKeys[(flowKeys.indexOf(currentFlowKey) + 1) % flowKeys.length];
-quizCard.innerHTML = `
+  markFlowCompleted(currentFlowKey);
+  populateFlowSelector();
 
+  const flow = callFlows[currentFlowKey];
+  const quizCard = document.getElementById("quiz-card");
+  const maxScore = flow.steps.length * 10;
+  const flowKeys = Object.keys(callFlows);
+  const nextFlowKey = flowKeys[(flowKeys.indexOf(currentFlowKey) + 1) % flowKeys.length];
 
-✓
+  quizCard.replaceChildren();
 
-${flow.title} Complete!
-Resulting State: ${flow.completionState}
-Procedure Score
-score / {maxScore}
+  const wrapper = document.createElement("div");
+  wrapper.className = "text-center py-6 animate-fade-in";
 
+  const icon = document.createElement("div");
+  icon.className = "inline-flex items-center justify-center w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-400 text-2xl font-bold mb-4";
+  icon.textContent = "✓";
 
+  const heading = document.createElement("h2");
+  heading.className = "text-2xl font-bold text-white";
+  heading.textContent = flow.title + " Complete!";
 
-Next: ${callFlows[nextFlowKey].title} →
+  const stateLine = document.createElement("p");
+  stateLine.className = "text-slate-400 text-sm mt-2";
+  stateLine.textContent = "Resulting State: ";
+  const stateCode = document.createElement("span");
+  stateCode.className = "text-cyan-400 font-mono";
+  stateCode.textContent = flow.completionState;
+  stateLine.appendChild(stateCode);
 
+  const scoreBox = document.createElement("div");
+  scoreBox.className = "my-6 p-4 rounded-xl bg-slate-950 border border-slate-800";
+  const scoreLabel = document.createElement("div");
+  scoreLabel.className = "text-xs uppercase text-slate-400";
+  scoreLabel.textContent = "Procedure Score";
+  const scoreValue = document.createElement("div");
+  scoreValue.className = "text-3xl font-extrabold text-emerald-400 mt-1";
+  scoreValue.textContent = score + " / " + maxScore;
+  scoreBox.append(scoreLabel, scoreValue);
 
-Inspect All Steps & IEs in Study Mode
+  const btnGroup = document.createElement("div");
+  btnGroup.className = "space-y-2.5";
 
+  const nextFlowBtn = document.createElement("button");
+  nextFlowBtn.className = "w-full py-3 px-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl transition";
+  nextFlowBtn.textContent = "Next: " + callFlows[nextFlowKey].title + " →";
+  nextFlowBtn.onclick = () => selectNextFlow(nextFlowKey);
 
+  const studyBtn = document.createElement("button");
+  studyBtn.className = "w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded-xl transition text-sm";
+  studyBtn.textContent = "Inspect All Steps & IEs in Study Mode";
+  studyBtn.onclick = () => setMode("study");
 
-`;
+  btnGroup.append(nextFlowBtn, studyBtn);
+  wrapper.append(icon, heading, stateLine, scoreBox, btnGroup);
+  quizCard.appendChild(wrapper);
 }
+
 function selectNextFlow(flowKey) {
-currentCategory = "all";
-document.getElementById("category-filter").value = "all";
-populateFlowSelector();
-document.getElementById("flow-selector").value = flowKey;
-changeFlow(flowKey);
+  currentCategory = "all";
+  document.getElementById("category-filter").value = "all";
+  populateFlowSelector();
+  document.getElementById("flow-selector").value = flowKey;
+  changeFlow(flowKey);
 }
+
 function resetCurrentFlow() {
-changeFlow(currentFlowKey);
+  changeFlow(currentFlowKey);
 }
+
 // Initialize App
 updateMasteryBadge();
 populateFlowSelector();
 renderNodeHeaders();
 renderQuizStep();
+
+
