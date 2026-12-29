@@ -816,7 +816,7 @@ const check = completed.includes(key) ? "✓ " : "";
 opt.textContent = ${check}${flow.title} (${flow.spec.replace("3GPP TS 23.502 ", "")});
 selector.appendChild(opt);
 });
-if (!filteredEntries.some(([k]) => k === currentFlowKey)) {
+if (!filteredEntries.some(([k]) => k === currentFlowKey) && filteredEntries.length > 0) {
 currentFlowKey = filteredEntries[0][0];
 }
 selector.value = currentFlowKey;
@@ -885,7 +885,6 @@ el.classList.toggle("bg-slate-900", i === idx);
 const quizCard = document.getElementById("quiz-card");
 quizCard.innerHTML = `
 
-
 ${stepData.phase}
 
 Step ${stepData.step}: ${stepData.message}
@@ -906,7 +905,6 @@ Test in Quiz Mode
 Next Step →
 
 
-
 `;
 }
 function renderQuizStep() {
@@ -921,13 +919,14 @@ quizCard.innerHTML = `
 ${stepData.phase}
 
 
-Step stepData.step: {stepData.from} → stepData.to ({stepData.protocol})
+Step ${stepData.step}: ${stepData.from} → ${stepData.to} (${stepData.protocol})
 ${stepData.context}
 Continue to Next Step →
 
 
 `;
-const optionsContainer = document.getElementById("options-container");
+const optionsContainer = document.getElementById("options-
+container");
 const shuffled = [...stepData.options].sort(() => Math.random() - 0.5);
 shuffled.forEach((opt) => {
 const btn = document.createElement("button");
@@ -1017,7 +1016,9 @@ const flowKeys = Object.keys(callFlows);
 const nextFlowKey = flowKeys[(flowKeys.indexOf(currentFlowKey) + 1) % flowKeys.length];
 quizCard.innerHTML = `
 
+
 ✓
+
 ${flow.title} Complete!
 Resulting State: ${flow.completionState}
 Procedure Score
