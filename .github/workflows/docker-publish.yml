@@ -1,12 +1,82 @@
-name: Build and Push Docker Image
+name: CI/CD - Test, Build and Push Docker Image
 
 on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
 
 jobs:
+  # Stage 1: Automated Sanity & Integrity Tests
+  test:
+    name: Sanity & 3GPP Data Integrity Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository code
+        uses: actions/checkout@v4
+
+      - name: 1. Check JavaScript syntax
+        run: node --check script.js
+
+      - name: 2. Verify HTML asset references
+        run: |
+          grep -q 'https://tailwindcss.com' index.html
+          grep -q 'href="style.css"' index.html
+          grep -q 'src="script.js"' index.html
+          echo "All HTML asset links verified."
+
+      - name: 3. Validate 3GPP call flow data integrity
+        run: |
+          node -e '
+            const fs = require("fs");
+            const vm = require("vm");
+            const code = fs.readFileSync("script.js", "utf8");
+            const sandbox = {
+              document: {
+                getElementById: () => ({ textContent: "", innerHTML: "", value: "", appendChild: () => {} }),
+                createElement: () => ({ appendChild: () => {} }),
+                querySelectorAll: () => []
+              },
+              localStorage: { getItem: () => "[]", setItem: () => {} },
+              window: {}
+            };
+            vm.createContext(sandbox);
+            vm.runInContext(code + "\nthis.__callFlows = callFlows;", sandbox);
+            const flows = sandbox.__callFlows;
+            const keys = Object.keys(flows);
+            if (keys.length === 0) throw new Error("No call flows found!");
+            for (const [key, flow] of Object.entries(flows)) {
+              if (!Array.isArray(flow.nodes) || flow.nodes.length < 2) {
+                throw new Error(`Flow ${key} has invalid nodes array`);
+              }
+              for (const s of flow.steps) {
+                if (!flow.nodes.includes(s.from)) throw new Error(`${key} step ${s.step}: sender "${s.from}" not in nodes`);
+                if (!flow.nodes.includes(s.to)) throw new Error(`${key} step ${s.step}: receiver "${s.to}" not in nodes`);
+                if (!s.options.includes(s.message)) throw new Error(`${key} step ${s.step}: answer "${s.message}" missing from options`);
+              }
+            }
+            console.log(`Validated ${keys.length} 3GPP call flows successfully.`);
+          '
+
+      - name: 4. Docker container HTTP 200 smoke test
+        run: |
+          docker build -t 5gcallflowsgame:test .
+          docker run -d -p 8080:80 --name smoke-test 5gcallflowsgame:test
+          sleep 2
+          curl --fail --silent http://localhost:8080/index.html > /dev/null
+          curl --fail --silent http://localhost:8080/script.js > /dev/null
+          curl --fail --silent http://localhost:8080/style.css > /dev/null
+          docker rm -f smoke-test
+          echo "Nginx container served all assets with HTTP 200."
+
+  # Stage 2: Build & Push to Docker Hub (only runs if Stage 1 passes and event is a push to main)
   build-and-push:
+    name: Build and Push to Docker Hub
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
